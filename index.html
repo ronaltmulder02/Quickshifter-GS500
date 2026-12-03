@@ -1,183 +1,306 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GS500 QS">
+<meta name="theme-color" content="#1b1c1f">
 <title>GS500 Quickshifter</title>
 <style>
-  :root { --bg:#f6f6f4; --card:#fff; --ink:#1b1b1b; --muted:#666; --line:#ddd; --accent:#0a7cff; --good:#1a9c4b; --warn:#d98200; --bad:#d6342c; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#141414; --card:#1f1f1f; --ink:#f0f0f0; --muted:#9a9a9a; --line:#333; --accent:#4da3ff; }
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.4 system-ui, sans-serif; padding:16px; max-width:560px; margin-inline:auto; }
-  h1 { font-size:20px; margin:0 0 12px; }
-  h2 { font-size:16px; margin:0 0 4px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
-  button { font:inherit; border:0; border-radius:8px; padding:10px 14px; background:var(--accent); color:#fff; cursor:pointer; }
-  button.secondary { background:transparent; color:var(--accent); border:1px solid var(--accent); }
-  button:disabled { opacity:.4; cursor:default; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  .status { color:var(--muted); font-size:14px; }
-  .live { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; text-align:center; }
-  .live div b { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
-  .live div span { color:var(--muted); font-size:13px; }
-  .bar { position:relative; height:16px; background:var(--line); border-radius:8px; overflow:hidden; margin-top:12px; }
-  .bar i { position:absolute; left:50%; top:0; bottom:0; width:0; background:var(--accent); }
-  .bar u { position:absolute; top:0; bottom:0; width:2px; background:var(--bad); }
-  label { display:block; margin-top:14px; font-weight:600; }
-  label small { font-weight:400; color:var(--muted); }
-  input[type=range] { width:100%; }
-  .val { float:right; font-variant-numeric:tabular-nums; font-weight:400; color:var(--muted); }
-  select, input[type=checkbox] { font:inherit; }
-  #state { font-weight:700; }
-  .idle { color:var(--muted); } .cutting { color:var(--bad); } .lockout { color:var(--warn); } .limiter { color:var(--bad); }
-  .note { color:var(--muted); font-size:13px; margin-top:8px; }
+:root{--bg:#1b1c1f;--panel:#25272b;--line:#3b3e44;--txt:#f2f2f2;--mut:#9aa0a8;--acc:#ffb000;--ok:#4cd964;--bad:#ff453a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 24px)}
+header{display:flex;align-items:center;gap:10px;padding:14px 0;border-bottom:1px solid var(--line)}
+header h1{flex:1;margin:0;font-size:22px;font-weight:600}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--mut)}
+.dot.on{background:var(--ok)}.dot.cut{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.chip{font-size:13px;color:var(--mut);border:1px solid var(--line);border-radius:12px;padding:2px 8px}
+.chip.demo{color:var(--acc);border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:1fr 1fr}
+.cell{padding:12px 4px;min-height:74px;cursor:pointer;border-bottom:1px solid var(--line)}
+.cell:not(.full):nth-child(even){border-left:1px solid var(--line);padding-left:14px}
+.full{grid-column:1/3}
+.full b{font-size:20px}
+.cell small{display:block;color:var(--mut);font-size:15px}
+.cell b{display:block;color:var(--acc);font-size:24px;font-weight:600;margin-top:2px;white-space:nowrap}
+.cell:active{background:#2c2f34}
+.bar{position:relative;height:14px;background:#3a3d43;border-radius:7px;margin:10px 0;overflow:visible}
+.bar i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:7px}
+.bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:#fff;border-radius:2px}
+.bar u.r{background:var(--bad)}
+footer{text-align:center;color:var(--mut);font-size:14px;padding:18px 0 4px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#ov.show{display:flex}
+#sheet{width:100%;max-width:560px;max-height:92vh;overflow:auto;background:var(--panel);border-radius:18px 18px 0 0;padding:16px 18px calc(env(safe-area-inset-bottom) + 18px);border:1px solid var(--line)}
+#sheet h2{margin:0 0 8px;text-align:center;color:var(--acc);font-size:21px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0}
+.row .v{color:var(--acc);font-weight:600;white-space:nowrap}
+.lbl{color:var(--txt)}
+input[type=range]{width:100%;height:34px;background:transparent;-webkit-appearance:none;appearance:none}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:#45484f}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;border:0}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:#45484f}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:0}
+.seg{display:flex;gap:8px;margin:4px 0 10px}
+.seg button{flex:1;padding:12px 6px;border:2px solid #fff;background:transparent;color:#fff;border-radius:10px;font-size:16px}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#000;font-weight:600}
+.step{display:flex;align-items:center;gap:12px}
+.step button{width:44px;height:44px;border-radius:50%;border:2px solid #fff;background:transparent;color:#fff;font-size:24px}
+.step input{width:84px;height:44px;text-align:center;background:#1b1c1f;border:1px solid var(--line);border-radius:10px;color:var(--acc);font-size:20px;font-weight:600}
+.btn{width:100%;padding:14px;border-radius:12px;border:2px solid var(--acc);background:transparent;color:var(--acc);font-size:17px;font-weight:600;margin:6px 0}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.35}
+hr{border:0;border-top:1px solid var(--line);margin:8px 0}
+details{margin-top:10px;color:var(--mut);font-size:15px}
+details summary{color:var(--txt);cursor:pointer;padding:6px 0}
+details p{margin:6px 0 10px}
+.warn{background:#3a2a10;border:1px solid var(--acc);color:#ffd27a;border-radius:10px;padding:10px 12px;font-size:15px;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);transform:translateX(-50%);background:#000c;border:1px solid var(--line);padding:8px 16px;border-radius:20px;font-size:15px;opacity:0;transition:opacity .25s;z-index:9;pointer-events:none}
+#toast.show{opacity:1}
 </style>
 </head>
 <body>
-<h1>GS500 Quickshifter</h1>
-
-<div class="card">
-  <div class="row">
-    <button id="connect">Connect</button>
-    <button id="disconnect" class="secondary" disabled>Disconnect</button>
-    <span class="status" id="status">Not connected</span>
-  </div>
-  <div class="status" id="support" style="margin-top:8px"></div>
-</div>
-
-<div class="card">
-  <div class="live">
-    <div><b id="force">-</b><span>force</span></div>
-    <div><b id="rpm">-</b><span>rpm</span></div>
-    <div><b id="state" class="idle">-</b><span>state</span></div>
-  </div>
-  <div class="bar"><i id="fbar"></i><u id="tmark"></u></div>
-  <div class="status" style="margin-top:6px">Bar: force from zero. Red line: threshold.</div>
-</div>
-
-<div class="card" id="settings">
-  <h2>Quickshifter</h2>
-  <label>Threshold <small>counts above zero</small><span class="val" id="v_threshold"></span>
-    <input type="range" id="threshold" min="10" max="3000" step="10"></label>
-  <label>Cut time <small>ms</small><span class="val" id="v_cutMs"></span>
-    <input type="range" id="cutMs" min="10" max="150" step="5"></label>
-  <label>Lockout <small>ms after a cut</small><span class="val" id="v_lockoutMs"></span>
-    <input type="range" id="lockoutMs" min="50" max="1000" step="10"></label>
-  <label>RPM min <small>no cut below</small><span class="val" id="v_rpmMin"></span>
-    <input type="range" id="rpmMin" min="0" max="12000" step="100"></label>
-  <label>RPM max <small>no cut above</small><span class="val" id="v_rpmMax"></span>
-    <input type="range" id="rpmMax" min="0" max="14000" step="100"></label>
-  <label>Pulses per revolution <small>calibrate so rpm matches your tacho</small><span class="val" id="v_ppr"></span>
-    <input type="range" id="ppr100" min="10" max="400" step="5"></label>
-  <label>Upshift direction
-    <select id="direction"><option value="0">Force counts go up</option><option value="1">Force counts go down</option></select></label>
-  <label><input type="checkbox" id="enabled"> Enabled <small>(off = bypass, nothing ever cuts)</small></label>
-</div>
-
-<div class="card">
-  <h2>Rev limiter and pops</h2>
-  <label><input type="checkbox" id="limMode"> Rev limiter on <small>(off by default)</small></label>
-  <label>Limiter RPM<span class="val" id="v_limRpm"></span>
-    <input type="range" id="limRpm" min="3000" max="12000" step="100"></label>
-  <label>Cut time <small>ms, longer = bigger bangs</small><span class="val" id="v_limCutMs"></span>
-    <input type="range" id="limCutMs" min="10" max="150" step="5"></label>
-  <label>Spark on between cuts <small>ms, shorter = more bangs per second</small><span class="val" id="v_limGapMs"></span>
-    <input type="range" id="limGapMs" min="10" max="200" step="5"></label>
-  <div class="note">Start with 40 / 40 ms and the limiter 500 rpm under your real limit. Test on a stand first. The limiter only works while the RPM reading is valid.</div>
-  <div class="row" style="margin-top:16px">
-    <button id="read" disabled>Read from device</button>
-    <button id="save" disabled>Save to device</button>
-  </div>
-</div>
-
+<header><span class="dot" id="dot"></span><h1>GS500 Quickshifter</h1><span class="chip" id="conn">…</span></header>
+<main id="main"></main>
+<footer>Eigen project · interface v1.0</footer>
+<div id="ov"><div id="sheet"></div></div>
+<div id="toast"></div>
 <script>
-const SERVICE = '6e7d0001-b5a3-f393-e0a9-e50e24dcca9e';
-const CONFIG  = '6e7d0002-b5a3-f393-e0a9-e50e24dcca9e';
-const LIVE    = '6e7d0003-b5a3-f393-e0a9-e50e24dcca9e';
-const $ = id => document.getElementById(id);
-let device, cfgChar, liveChar;
+"use strict";
+var DEF={ppr:1,firstRpm:5000,lastRpm:10500,sensType:"piezo",pol:"up",noise:true,thr:40,delay:0,
+ cutMode:"single",cutMs:65,cutTimes:[66,64,64,62,60],dead:350,cutMax:100,
+ limOn:false,limRpm:10500,limHyst:300,limCutMs:40,pass:""};
+var cfg=JSON.parse(JSON.stringify(DEF));
+var live={rpm:0,sens:0,cut:0,lim:0,fw:"—",hw:"—"};
+var demo=false,fails=0,openSheet=null,saveT=null,t0=Date.now();
 
-const FIELDS = ['threshold','cutMs','lockoutMs','rpmMin','rpmMax','ppr100','limRpm','limCutMs','limGapMs'];
-function showVals() {
-  FIELDS.forEach(f => { $('v_' + (f === 'ppr100' ? 'ppr' : f)).textContent = f === 'ppr100' ? ($(f).value / 100).toFixed(2) : $(f).value; });
-  $('tmark').style.left = (50 + 50 * Math.min(1, $('threshold').value / 3000)) + '%';
-}
-FIELDS.forEach(f => $(f).addEventListener('input', showVals));
-showVals();
+function $(id){return document.getElementById(id)}
+function toast(m){var t=$("toast");t.textContent=m;t.className="show";clearTimeout(toast.h);toast.h=setTimeout(function(){t.className=""},1400)}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v))}
 
-// 19 bytes, little endian. Must match struct Config in quickshifter.ino
-function decodeConfig(dv) {
-  return { threshold: dv.getInt16(0, true), cutMs: dv.getUint16(2, true), lockoutMs: dv.getUint16(4, true),
-           rpmMin: dv.getUint16(6, true), rpmMax: dv.getUint16(8, true), ppr100: dv.getUint16(10, true),
-           direction: dv.getUint8(12), enabled: dv.getUint8(13),
-           limRpm: dv.getUint16(14, true), limCutMs: dv.getUint8(16), limGapMs: dv.getUint8(17), limMode: dv.getUint8(18) };
+/* ---------- opslag / verbinding ---------- */
+function loadCfg(){
+  return fetch("/api/cfg",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    for(var k in j)cfg[k]=j[k];demo=false;
+  }).catch(function(){
+    demo=true;try{var s=localStorage.getItem("qs_cfg");if(s){var j=JSON.parse(s);for(var k in j)cfg[k]=j[k]}}catch(e){}
+  });
 }
-function encodeConfig() {
-  const b = new ArrayBuffer(19), dv = new DataView(b);
-  dv.setInt16(0, +$('threshold').value, true); dv.setUint16(2, +$('cutMs').value, true);
-  dv.setUint16(4, +$('lockoutMs').value, true); dv.setUint16(6, +$('rpmMin').value, true);
-  dv.setUint16(8, +$('rpmMax').value, true); dv.setUint16(10, +$('ppr100').value, true);
-  dv.setUint8(12, +$('direction').value); dv.setUint8(13, $('enabled').checked ? 1 : 0);
-  dv.setUint16(14, +$('limRpm').value, true); dv.setUint8(16, +$('limCutMs').value);
-  dv.setUint8(17, +$('limGapMs').value); dv.setUint8(18, $('limMode').checked ? 1 : 0);
-  return b;
+function saveCfg(){
+  clearTimeout(saveT);
+  saveT=setTimeout(function(){
+    if(demo){try{localStorage.setItem("qs_cfg",JSON.stringify(cfg))}catch(e){}toast("Opgeslagen (demo)");return}
+    fetch("/api/cfg",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(cfg)})
+      .then(function(r){toast(r.ok?"Opgeslagen":"Fout bij opslaan")}).catch(function(){toast("Geen verbinding")});
+  },400);
 }
-function applyConfig(c) {
-  FIELDS.forEach(f => $(f).value = c[f]);
-  $('direction').value = c.direction; $('enabled').checked = !!c.enabled; $('limMode').checked = !!c.limMode; showVals();
+function poll(){
+  fetch("/api/live",{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    live=j;fails=0;demo=false;paint();
+  }).catch(function(){
+    if(++fails>=2){demo=true;simulate();paint()}
+  });
 }
-
-async function readConfig() {
-  const dv = await cfgChar.readValue();
-  if (dv.byteLength < 19) throw new Error('Firmware is older than this page. Flash the new quickshifter.ino.');
-  applyConfig(decodeConfig(dv));
-  $('status').textContent = 'Settings read from device';
-}
-async function saveConfig() {
-  await cfgChar.writeValue(encodeConfig());
-  await readConfig();                       // device clamps values; show what it really stored
-  $('status').textContent = 'Saved';
+function simulate(){
+  var t=(Date.now()-t0)/1000;
+  live.rpm=Math.round(5000+3500*Math.sin(t/3)+300*Math.sin(t*5));
+  live.sens=Math.round(Math.max(0,60*Math.sin(t*1.3)-25)*(Math.sin(t*1.3)>0.7?1:0.3));
+  if(cfg.pol==="down")live.sens=-live.sens;
+  live.cut=(Math.abs(live.sens)>cfg.thr&&live.rpm>=cfg.firstRpm)?1:0;
+  live.lim=(cfg.limOn&&live.rpm>=cfg.limRpm)?1:0;
+  live.fw="demo";live.hw="demo";
 }
 
-function onLive(e) {
-  const dv = e.target.value, force = dv.getInt16(0, true), rpm = dv.getUint16(2, true), st = dv.getUint8(4);
-  $('force').textContent = force; $('rpm').textContent = rpm;
-  const s = ['idle', 'cutting', 'lockout', 'limiter'][st] || '?';
-  $('state').textContent = s; $('state').className = s;
-  const frac = Math.max(-1, Math.min(1, force / 3000)), bar = $('fbar');
-  bar.style.left = (frac >= 0 ? 50 : 50 + frac * 50) + '%'; bar.style.width = Math.abs(frac) * 50 + '%';
+/* ---------- hulpfuncties voor bedieningselementen ---------- */
+function slider(key,label,min,max,step,unit,idx){
+  var val=idx==null?cfg[key]:cfg[key][idx];
+  return '<div class="row"><span class="lbl">'+label+'</span><span class="v" id="v_'+key+(idx==null?"":idx)+'">'+val+unit+'</span></div>'+
+   '<input type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'" data-k="'+key+'" '+(idx==null?"":'data-i="'+idx+'" ')+'data-u="'+unit+'">';
+}
+function seg(key,opts){
+  return '<div class="seg">'+opts.map(function(o){return '<button data-seg="'+key+'" data-val="'+o[0]+'" class="'+(String(cfg[key])===String(o[0])?"on":"")+'">'+o[1]+'</button>'}).join("")+'</div>';
+}
+function help(t){return '<details><summary>Uitleg</summary>'+t+'</details>'}
+function pct(v,a,b){return clamp((v-a)/(b-a)*100,0,100)}
+
+/* ---------- hoofdscherm ---------- */
+function cell(label,val,sheet,full){return '<div class="cell'+(full?" full":"")+'" data-sheet="'+sheet+'"><small>'+label+'</small><b>'+val+'</b></div>'}
+function main(){
+  var cm=cfg.cutMode==="single"?cfg.cutMs+" ms":"per bereik";
+  $("main").innerHTML=
+   '<div class="grid">'+
+   cell("Toerental",'<span id="m_rpm">---</span> tpm',"rpm")+cell("Pulsen per omw.",cfg.ppr,"rpm")+
+   cell("Eerste toeren",cfg.firstRpm,"rpm")+cell("Laatste toeren",cfg.lastRpm,"rpm")+
+   cell("Sensortype",cfg.sensType==="piezo"?"Piëzo":"Schakelaar","sensor")+cell("Sensorwaarde",'<span id="m_sens">---</span> %',"sensor")+
+   cell("Drempel",cfg.thr+" %","sensor")+cell("Cut-vertraging",cfg.delay+" ms","sensor")+
+   cell("Cut-tijd",cm,"cut",true)+
+   cell("Toerenbegrenzer",cfg.limOn?cfg.limRpm+" tpm":"uit","lim",true)+
+   cell("Veiligheid",cfg.dead+" ms dode tijd · max "+cfg.cutMax+" ms","safe",true)+
+   cell("Systeem",'<span id="m_fw">---</span>',"sys",true)+
+   '</div>';
+  bindCells();
+}
+function bindCells(){
+  var c=document.querySelectorAll("[data-sheet]");
+  for(var i=0;i<c.length;i++)c[i].onclick=function(){open(this.getAttribute("data-sheet"))};
+}
+function paint(){
+  var d=$("dot");d.className="dot "+(live.cut||live.lim?"cut":"on");
+  var cn=$("conn");cn.textContent=demo?"demo":"verbonden";cn.className="chip"+(demo?" demo":"");
+  if($("m_rpm"))$("m_rpm").textContent=live.rpm>0?Math.round(live.rpm):"---";
+  if($("m_sens"))$("m_sens").textContent=Math.round(live.sens);
+  if($("m_fw"))$("m_fw").textContent=/^\d/.test(live.fw)?"v"+live.fw:(live.fw||"—");
+  if(openSheet)paintSheet();
 }
 
-async function connect() {
-  try {
-    device = await navigator.bluetooth.requestDevice({ filters: [{ services: [SERVICE] }], optionalServices: [SERVICE] });
-    device.addEventListener('gattserverdisconnected', () => {
-      $('status').textContent = 'Disconnected'; ['disconnect','read','save'].forEach(i => $(i).disabled = true); $('connect').disabled = false;
-    });
-    $('status').textContent = 'Connecting...';
-    const server = await device.gatt.connect();
-    const svc = await server.getPrimaryService(SERVICE);
-    cfgChar = await svc.getCharacteristic(CONFIG);
-    liveChar = await svc.getCharacteristic(LIVE);
-    liveChar.addEventListener('characteristicvaluechanged', onLive);
-    await liveChar.startNotifications();
-    await readConfig();
-    ['disconnect','read','save'].forEach(i => $(i).disabled = false); $('connect').disabled = true;
-    $('status').textContent = 'Connected to ' + device.name;
-  } catch (err) { $('status').textContent = 'Error: ' + err.message; }
+/* ---------- uitklapvensters ---------- */
+function open(name){
+  openSheet=name;var h="";
+  if(name==="rpm"){
+    h='<h2>Toerental</h2>'+
+     '<div class="row"><span class="lbl">Toerental</span><span class="v" id="s_rpm">---</span></div>'+
+     '<div class="bar" id="s_rpmbar"><i></i><u></u><u></u><u class="r"></u></div>'+
+     '<div class="row"><span class="lbl">Pulsen per omwenteling</span><span class="step"><button data-ppr="-1">−</button><input type="text" id="pprIn" inputmode="decimal" autocomplete="off" value="'+cfg.ppr+'"><button data-ppr="1">+</button></span></div>'+
+     '<div style="color:var(--mut);font-size:14px;margin:-2px 0 6px">Tik op − of + voor 0,01; vasthouden gaat sneller. Of typ de waarde zelf in.</div><hr>'+
+     slider("firstRpm","Eerste toeren (cut vanaf)",2000,9000,100," tpm")+
+     slider("lastRpm","Laatste toeren (rode zone)",6000,13000,100," tpm")+
+     help('<p><b>Toerental:</b> het toerental zoals de module het meet. Vergelijk het met de toerenteller van de motor in stationair en rond 4000 tpm. Wijkt het af, pas dan de pulsen per omwenteling aan.</p>'+
+          '<p><b>Eerste toeren:</b> onder deze waarde wordt nooit gecut. Zet hem ruim boven stationair, zodat de motor niet afslaat in de eerste versnelling.</p>'+
+          '<p><b>Laatste toeren:</b> het einde van het bereik waarover de cut-tijden zijn verdeeld.</p>'+
+          '<p>Voor de GS500E met één pickup-bobine en één nok is de standaard 1 puls per omwenteling.</p>');
+  }else if(name==="sensor"){
+    h='<h2>Sensor</h2>'+
+     '<div class="lbl">Sensortype</div>'+seg("sensType",[["piezo","Piëzo"],["switch","Schakelaar"]])+
+     '<div class="lbl">Richting van de puls</div>'+seg("pol",[["up","Omhoog (+)"],["down","Omlaag (−)"],["both","Beide"]])+
+     '<div class="lbl">Ruisfilter</div>'+seg("noise",[["true","Aan"],["false","Uit"]])+
+     '<div class="row"><span class="lbl">Sensorwaarde</span><span class="v" id="s_sens">0 %</span></div>'+
+     '<div class="bar" id="s_sensbar" style="height:18px"><u style="left:50%;background:#777;width:2px"></u><i></i><u id="th1"></u><u id="th2"></u></div><hr>'+
+     slider("thr","Drempel",5,95,1," %")+
+     slider("delay","Cut-vertraging",0,100,1," ms")+
+     help('<p><b>Richting:</b> een piëzo geeft bij duwen en trekken een puls met tegengesteld teken. Duw de pook omhoog en kijk welke kant de balk uitslaat; kies dan die richting. Slaat hij in beide richtingen dezelfde kant uit, kies dan "Beide" en laat het toerental en de dode tijd het werk doen.</p>'+
+          '<p><b>Drempel:</b> hoe sterk de puls moet zijn voor een cut. Te laag geeft cuts door trillingen, te hoog laat je een schakeling missen. Test met de motor uit en daarna draaiend.</p>'+
+          '<p><b>Ruisfilter:</b> aan = de puls moet twee metingen achter elkaar boven de drempel zijn. Zet het aan bij ongewenste cuts door trillingen op hoog toerental.</p>'+
+          '<p><b>Cut-vertraging:</b> wachttijd tussen de puls en het begin van de cut. Meestal 0.</p>');
+  }else if(name==="cut"){
+    var r="";
+    h='<h2>Cut-tijd</h2><div class="lbl">Modus</div>'+seg("cutMode",[["single","Vaste tijd"],["range","Per toerenbereik"]]);
+    if(cfg.cutMode==="single"){h+=slider("cutMs","Cut-tijd",20,cfg.cutMax,1," ms")}
+    else{
+      var span=(cfg.lastRpm-cfg.firstRpm)/5;
+      for(var i=0;i<5;i++){
+        var a=Math.round((cfg.firstRpm+span*i)/100)*100,b=Math.round((cfg.firstRpm+span*(i+1))/100)*100;
+        h+=slider("cutTimes",a+" – "+b+" tpm",20,cfg.cutMax,1," ms",i);
+      }
+    }
+    h+='<div class="warn">Een te lange cut laat de motor zakken in toeren; een te korte laat de versnelling niet los. Begin rond 60 ms en pas aan op het gevoel.</div>'+
+       '<hr><div class="row"><span class="lbl">Cut-test</span><span class="v">'+Math.min(100,cfg.cutMax)+' ms</span></div>'+
+       '<button class="btn" id="testBtn">Test cut (motor uit)</button>'+
+       help('<p>De cut onderbreekt de stroom naar de bobines. De test geeft één cut van 100 ms (of de maximale cut-tijd als die lager is). Gebruik hem alleen met de motor uit: de module weigert de test boven 500 tpm.</p>');
+  }else if(name==="lim"){
+    h='<h2>Toerenbegrenzer</h2><div class="lbl">Begrenzer</div>'+seg("limOn",[["true","Aan"],["false","Uit"]])+
+     slider("limRpm","Begrenzing bij",6000,13000,100," tpm")+
+     slider("limHyst","Terugkeer onder (hysterese)",100,1000,50," tpm")+
+     slider("limCutMs","Cut per ingreep",10,Math.min(80,cfg.cutMax),1," ms")+
+     '<div class="warn">De begrenzer snijdt de vonk zodra het toerental de grens bereikt en geeft hem weer vrij als het toerental onder grens min hysterese zakt. Zet hem een stuk onder de rode zone van de motor; hij is geen vervanging voor de standaard begrenzing van de ontsteking. Test op de weg alleen op een veilige plek.</div>'+
+     help('<p>Met één bobine-puls per omwenteling bepaalt de module de cut op de vonkonderbreking, zodat de cut altijd netjes tussen twee vonken valt. Een hogere hysterese geeft een rustiger begrenzing; een lagere houdt het toerental dichter bij de grens.</p>');
+  }else if(name==="safe"){
+    h='<h2>Veiligheid</h2>'+
+     slider("dead","Dode tijd tussen cuts",150,800,10," ms")+
+     '<div class="lbl">Maximale cut-tijd</div>'+seg("cutMax",[[70,"70"],[100,"100"],[150,"150"],[160,"160 ms"]])+
+     help('<p><b>Dode tijd:</b> na een cut wordt er gedurende deze tijd niet opnieuw gecut. Dit voorkomt dubbele pulsen door terugveren van de pook.</p>'+
+          '<p><b>Maximale cut-tijd:</b> harde bovengrens (70, 100, 150 of maximaal 160 ms). Hoe lang de cut ook is ingesteld, de ontsteking wordt hierna altijd weer vrijgegeven. De cut-tijd-schuiven gaan nooit boven deze waarde.</p>');
+  }else if(name==="sys"){
+    h='<h2>Systeem</h2>'+
+     '<div class="row"><span class="lbl">Firmware</span><span class="v" id="s_fw">---</span></div>'+
+     '<div class="row"><span class="lbl">Hardware-ID</span><span class="v" id="s_hw">---</span></div>'+
+     '<div class="row"><span class="lbl">Verbinding</span><span class="v" id="s_cn">---</span></div><hr>'+
+     '<button class="btn danger" id="resetBtn">Standaardwaarden herstellen</button>'+
+     help('<p>Het wifi-wachtwoord stel je in de firmware in. Wijzigingen in deze app worden direct opgeslagen in het geheugen van de module.</p>');
+  }
+  h+='<button class="btn" id="closeBtn" style="margin-top:12px">Sluiten</button>';
+  $("sheet").innerHTML=h;$("ov").className="show";bindSheet();paintSheet();
 }
-
-$('connect').onclick = connect;
-$('disconnect').onclick = () => device && device.gatt.disconnect();
-$('read').onclick = () => readConfig().catch(e => $('status').textContent = 'Error: ' + e.message);
-$('save').onclick = () => saveConfig().catch(e => $('status').textContent = 'Error: ' + e.message);
-
-if (!navigator.bluetooth) {
-  $('support').textContent = 'This browser has no Web Bluetooth. Use Chrome on Android or desktop, or Bluefy on iPhone.';
-  $('connect').disabled = true;
+function close(){openSheet=null;$("ov").className="";main();paint()}
+function paintSheet(){
+  var n=openSheet;
+  if(n==="rpm"){
+    $("s_rpm").textContent=live.rpm>0?Math.round(live.rpm)+" tpm":"---";
+    var b=$("s_rpmbar"),max=14000,i=b.querySelector("i"),u=b.querySelectorAll("u");
+    i.style.left="0";i.style.width=pct(live.rpm,0,max)+"%";
+    u[0].style.left=pct(cfg.firstRpm,0,max)+"%";u[1].style.left=pct(cfg.lastRpm,0,max)+"%";
+    u[2].style.left=cfg.limOn?pct(cfg.limRpm,0,max)+"%":"-10%";
+  }else if(n==="sensor"){
+    $("s_sens").textContent=Math.round(live.sens)+" %";
+    var bar=$("s_sensbar"),f=bar.querySelector("i"),t1=$("th1"),t2=$("th2"),v=live.sens;
+    /* middenas: 0 % in het midden, -100 % links, +100 % rechts */
+    var c=50;f.style.left=(v>=0?c:c+v/2)+"%";f.style.width=Math.abs(v)/2+"%";
+    t1.style.display=cfg.pol==="down"?"none":"block";t1.style.left=(c+cfg.thr/2)+"%";
+    t2.style.display=cfg.pol==="up"?"none":"block";t2.style.left=(c-cfg.thr/2)+"%";
+  }else if(n==="sys"){
+    $("s_fw").textContent=/^\d/.test(live.fw)?"v"+live.fw:(live.fw||"—");$("s_hw").textContent=live.hw||"—";$("s_cn").textContent=demo?"demo (geen module)":"verbonden";
+  }
 }
+function bindSheet(){
+  var s=$("sheet");
+  var r=s.querySelectorAll("input[type=range]");
+  for(var i=0;i<r.length;i++)r[i].oninput=function(){
+    var k=this.getAttribute("data-k"),ix=this.getAttribute("data-i"),u=this.getAttribute("data-u"),v=Number(this.value);
+    if(ix==null)cfg[k]=v;else cfg[k][Number(ix)]=v;
+    var l=$("v_"+k+(ix==null?"":ix));if(l)l.textContent=v+u;
+    if(k==="firstRpm"&&cfg.firstRpm>=cfg.lastRpm-1000){cfg.lastRpm=cfg.firstRpm+1000}
+    saveCfg();paintSheet();
+  };
+  var b=s.querySelectorAll("[data-seg]");
+  for(var j=0;j<b.length;j++)b[j].onclick=function(){
+    var k=this.getAttribute("data-seg"),v=this.getAttribute("data-val");
+    cfg[k]=(v==="true")?true:(v==="false")?false:(v!==""&&!isNaN(v))?Number(v):v;
+    if(k==="cutMax")clampCuts();
+    saveCfg();open(openSheet);
+  };
+  var pi=$("pprIn");
+  if(pi){
+    var setPpr=function(v){
+      if(!isFinite(v))return;
+      cfg.ppr=clamp(Math.round(v*100)/100,0.1,10);saveCfg();
+    };
+    pi.onchange=function(){setPpr(parseFloat(String(this.value).replace(",",".")));this.value=cfg.ppr};
+    var pb=s.querySelectorAll("[data-ppr]");
+    for(var m=0;m<pb.length;m++)(function(btn){
+      var dir=Number(btn.getAttribute("data-ppr")),timer=null,t=0;
+      var tick=function(){
+        t++;var step=t>25?0.1:0.01;
+        setPpr(cfg.ppr+dir*step);pi.value=cfg.ppr;
+      };
+      var stop=function(){clearTimeout(timer);clearInterval(timer);timer=null};
+      btn.onpointerdown=function(e){e.preventDefault();t=0;tick();timer=setTimeout(function(){timer=setInterval(tick,70)},450)};
+      btn.onpointerup=btn.onpointerleave=btn.onpointercancel=stop;
+      btn.oncontextmenu=function(e){e.preventDefault()};
+    })(pb[m]);
+  }
+  $("closeBtn").onclick=close;
+  var tb=$("testBtn");if(tb)tb.onclick=function(){
+    if(live.rpm>500){toast("Test geweigerd: motor draait");return}
+    if(demo){toast("Demo: geen module");return}
+    fetch("/api/test",{method:"POST"}).then(function(r){toast(r.ok?"Test-cut gegeven":"Test geweigerd")}).catch(function(){toast("Geen verbinding")});
+  };
+  var rb=$("resetBtn");if(rb)rb.onclick=function(){
+    cfg=JSON.parse(JSON.stringify(DEF));
+    if(demo){try{localStorage.removeItem("qs_cfg")}catch(e){}toast("Hersteld (demo)");open("sys");return}
+    fetch("/api/reset",{method:"POST"}).then(function(){return loadCfg()}).then(function(){toast("Hersteld");open("sys")}).catch(function(){toast("Geen verbinding")});
+  };
+}
+function clampCuts(){
+  cfg.cutMs=Math.min(cfg.cutMs,cfg.cutMax);cfg.limCutMs=Math.min(cfg.limCutMs,cfg.cutMax);
+  for(var i=0;i<cfg.cutTimes.length;i++)cfg.cutTimes[i]=Math.min(cfg.cutTimes[i],cfg.cutMax);
+}
+$("ov").onclick=function(e){if(e.target===this)close()};
+
+/* ---------- start ---------- */
+loadCfg().then(function(){clampCuts();main();paint();poll();setInterval(poll,250)});
 </script>
 </body>
 </html>
