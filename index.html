@@ -212,7 +212,8 @@ function open(name){
     h+='<div class="warn">Een te lange cut laat de motor zakken in toeren; een te korte laat de versnelling niet los. Begin rond 60 ms en pas aan op het gevoel.</div>'+
        '<hr><div class="row"><span class="lbl">Cut-test</span><span class="v">'+Math.min(100,cfg.cutMax)+' ms</span></div>'+
        '<button class="btn" id="testBtn">Test cut (motor uit)</button>'+
-       help('<p>De cut onderbreekt de stroom naar de bobines. De test geeft één cut van 100 ms (of de maximale cut-tijd als die lager is). Gebruik hem alleen met de motor uit: de module weigert de test boven 500 tpm.</p>');
+       help('<p>De cut onderbreekt de stroom naar de bobines. De test geeft één cut van 100 ms (of de maximale cut-tijd als die lager is). Gebruik hem alleen met de motor uit: de module weigert de test boven 500 tpm.</p>'+
+          '<p><b>Moment van de cut:</b> de schakel-cut begint direct na de cut-vertraging. Alleen de begrenzer wacht op de volgende vonk (zie Toerenbegrenzer).</p>');
   }else if(name==="lim"){
     h='<h2>Toerenbegrenzer</h2><div class="lbl">Begrenzer</div>'+seg("limOn",[["true","Aan"],["false","Uit"]])+
      slider("limRpm","Begrenzing bij",6000,13000,100," tpm")+
