@@ -32,6 +32,7 @@ header h1{flex:1;margin:0;font-size:22px;font-weight:600}
 .bar i{position:absolute;top:0;bottom:0;background:var(--acc);border-radius:7px}
 .bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:#fff;border-radius:2px}
 .bar u.r{background:var(--bad)}
+.bar u.pk{background:var(--ok);width:2px}
 footer{text-align:center;color:var(--mut);font-size:14px;padding:18px 0 4px}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:5}
 #ov.show{display:flex}
@@ -66,16 +67,19 @@ details p{margin:6px 0 10px}
 <body>
 <header><span class="dot" id="dot"></span><h1>GS500 Quickshifter</h1><span class="chip" id="conn">…</span></header>
 <main id="main"></main>
-<footer>Eigen project · interface v1.0</footer>
+<footer>Eigen project · interface v1.2 · print Rev O</footer>
 <div id="ov"><div id="sheet"></div></div>
 <div id="toast"></div>
 <script>
 "use strict";
-var DEF={ppr:1,firstRpm:5000,lastRpm:10500,sensType:"piezo",pol:"up",noise:true,thr:40,delay:0,
+var DEF={ppr:1,firstRpm:5000,lastRpm:10500,sensType:"piezo",noise:true,thr:33,delay:15,decelBlock:true,decelRpm:200,
  cutMode:"single",cutMs:65,cutTimes:[66,64,64,62,60],dead:350,cutMax:100,
  limOn:false,limRpm:10500,limHyst:300,limCutMs:40,pass:""};
 var cfg=JSON.parse(JSON.stringify(DEF));
-var live={rpm:0,sens:0,cut:0,lim:0,fw:"—",hw:"—"};
+var FS_MV=3100; /* 100 % sensor = 3,1 V op de ADC (bovengrens ADC ESP32-S3 bij 12 dB) */
+var live={rpm:0,sens:0,mv:0,cut:0,lim:0,fw:"—",hw:"—",rej:0,pk:0,logN:0,logKB:0,logFreeKB:0,strm:0,trend:0,blk:0};
+function volt(p){return (p*FS_MV/100000).toFixed(2).replace(".",",")+" V"}
+var simPrev=0,simIn=false;
 var demo=false,fails=0,openSheet=null,saveT=null,t0=Date.now();
 
 function $(id){return document.getElementById(id)}
@@ -109,7 +113,9 @@ function simulate(){
   var t=(Date.now()-t0)/1000;
   live.rpm=Math.round(5000+3500*Math.sin(t/3)+300*Math.sin(t*5));
   live.sens=Math.round(Math.max(0,60*Math.sin(t*1.3)-25)*(Math.sin(t*1.3)>0.7?1:0.3));
-  if(cfg.pol==="down")live.sens=-live.sens;
+  live.mv=Math.round(live.sens*FS_MV/100);
+  if(live.sens>=5){if(!simIn){simIn=true;live.pk=0}live.pk=Math.max(live.pk||0,live.sens)}else simIn=false;
+  live.trend=Math.round((live.rpm-simPrev)*4);simPrev=live.rpm;
   live.cut=(Math.abs(live.sens)>cfg.thr&&live.rpm>=cfg.firstRpm)?1:0;
   live.lim=(cfg.limOn&&live.rpm>=cfg.limRpm)?1:0;
   live.fw="demo";live.hw="demo";
@@ -135,8 +141,8 @@ function main(){
    '<div class="grid">'+
    cell("Toerental",'<span id="m_rpm">---</span> tpm',"rpm")+cell("Pulsen per omw.",cfg.ppr,"rpm")+
    cell("Eerste toeren",cfg.firstRpm,"rpm")+cell("Laatste toeren",cfg.lastRpm,"rpm")+
-   cell("Sensortype",cfg.sensType==="piezo"?"Piëzo":"Schakelaar","sensor")+cell("Sensorwaarde",'<span id="m_sens">---</span> %',"sensor")+
-   cell("Drempel",cfg.thr+" %","sensor")+cell("Cut-vertraging",cfg.delay+" ms","sensor")+
+   cell("Sensortype","Piëzo","sensor")+cell("Sensorwaarde",'<span id="m_sens">---</span> %',"sensor")+
+   cell("Drempel",cfg.thr+" %","sensor")+cell("Cut-vertraging",cfg.delay+" ms"+(cfg.decelBlock?" · ↓blok":""),"sensor")+
    cell("Cut-tijd",cm,"cut",true)+
    cell("Toerenbegrenzer",cfg.limOn?cfg.limRpm+" tpm":"uit","lim",true)+
    cell("Veiligheid",cfg.dead+" ms dode tijd · max "+cfg.cutMax+" ms","safe",true)+
@@ -171,20 +177,27 @@ function open(name){
      help('<p><b>Toerental:</b> het toerental zoals de module het meet. Vergelijk het met de toerenteller van de motor in stationair en rond 4000 tpm. Wijkt het af, pas dan de pulsen per omwenteling aan.</p>'+
           '<p><b>Eerste toeren:</b> onder deze waarde wordt nooit gecut. Zet hem ruim boven stationair, zodat de motor niet afslaat in de eerste versnelling.</p>'+
           '<p><b>Laatste toeren:</b> het einde van het bereik waarover de cut-tijden zijn verdeeld.</p>'+
-          '<p>Voor de GS500E met één pickup-bobine en één nok is de standaard 1 puls per omwenteling.</p>');
+          '<p>De module meet op de min-kant (CMIN) van één bobine. De GS500E vonkt per bobine één keer per omwenteling, dus de standaard is 1 puls per omwenteling.</p>');
   }else if(name==="sensor"){
     h='<h2>Sensor</h2>'+
-     '<div class="lbl">Sensortype</div>'+seg("sensType",[["piezo","Piëzo"],["switch","Schakelaar"]])+
-     '<div class="lbl">Richting van de puls</div>'+seg("pol",[["up","Omhoog (+)"],["down","Omlaag (−)"],["both","Beide"]])+
+     '<div class="row"><span class="lbl">Sensortype</span><span class="v">Piëzo (op-amp, 0–3,1 V)</span></div>'+
      '<div class="lbl">Ruisfilter</div>'+seg("noise",[["true","Aan"],["false","Uit"]])+
      '<div class="row"><span class="lbl">Sensorwaarde</span><span class="v" id="s_sens">0 %</span></div>'+
-     '<div class="bar" id="s_sensbar" style="height:18px"><u style="left:50%;background:#777;width:2px"></u><i></i><u id="th1"></u><u id="th2"></u></div><hr>'+
+     '<div class="bar" id="s_sensbar" style="height:18px"><i></i><u id="th1"></u><u id="pk1" class="pk"></u></div>'+
+     '<div class="row" style="padding-top:0"><span class="lbl" style="color:var(--ok)">Piek laatste puls</span><span class="v" id="s_pk">---</span></div><hr>'+
      slider("thr","Drempel",5,95,1," %")+
-     slider("delay","Cut-vertraging",0,100,1," ms")+
-     help('<p><b>Richting:</b> een piëzo geeft bij duwen en trekken een puls met tegengesteld teken. Duw de pook omhoog en kijk welke kant de balk uitslaat; kies dan die richting. Slaat hij in beide richtingen dezelfde kant uit, kies dan "Beide" en laat het toerental en de dode tijd het werk doen.</p>'+
-          '<p><b>Drempel:</b> hoe sterk de puls moet zijn voor een cut. Te laag geeft cuts door trillingen, te hoog laat je een schakeling missen. Test met de motor uit en daarna draaiend.</p>'+
+     '<div class="row" style="padding-top:0"><span class="lbl" style="color:var(--mut)">Drempel op de ADC</span><span class="v" id="v_thrV">'+volt(cfg.thr)+'</span></div>'+
+     slider("delay","Cut-vertraging",0,100,1," ms")+'<hr>'+
+     '<div class="lbl">Niet cutten bij dalende toeren</div>'+seg("decelBlock",[["true","Aan"],["false","Uit"]])+
+     (cfg.decelBlock?slider("decelRpm","Blokkeer bij daling van",50,1000,10," tpm per 100 ms"):'')+
+     '<div class="row"><span class="lbl">Toerentrend</span><span class="v" id="s_trend">---</span></div>'+
+     help('<p><b>Sensorwaarde:</b> de piëzo gaat via een spanningsdeler (1 : 6,5) en een op-amp naar de ADC. 0 % = 0 V, 100 % = 3,1 V; dat is ongeveer 20 V op de piëzo. Harder duwen wordt boven 100 % afgekapt. Negatieve pulsen (loslaten, terugveren) geven 0 %.</p>'+
+          '<p><b>Groen lijntje:</b> de hoogste waarde van de laatste puls. Een puls begint zodra het signaal boven 5 % (0,16 V) komt en blijft staan tot de volgende puls. Zo zie je ook korte pulsen die tussen twee verversingen van het scherm vallen. Handig om de drempel in te stellen: opschakelen moet ruim boven het witte lijntje komen, trillingen en terugschakelen eronder.</p>'+
+          '<p><b>Drempel:</b> hoe sterk de puls moet zijn voor een cut. Gemeten op de GS500: opschakelen geeft ongeveer 1,3–2,7 V, trillingen met stationair draaiende motor blijven onder 0,15 V. Begin rond 33 % (1,0 V). Terugschakelen geeft ook een puls (0,5–1,3 V); zie "Niet cutten bij dalende toeren".</p>'+
           '<p><b>Ruisfilter:</b> aan = de puls moet twee metingen achter elkaar boven de drempel zijn. Zet het aan bij ongewenste cuts door trillingen op hoog toerental.</p>'+
-          '<p><b>Cut-vertraging:</b> wachttijd tussen de puls en het begin van de cut. Meestal 0.</p>');
+          '<p><b>Cut-vertraging:</b> wachttijd tussen het passeren van de drempel en het begin van de cut, zodat er eerst kracht op de pook staat. HealTech gebruikt standaard 15 ms.</p>'+
+          '<p><b>Niet cutten bij dalende toeren:</b> bij terugschakelen ga je van het gas of knijp je de koppeling in, dus het toerental daalt. Staat deze optie aan, dan wordt een piëzo-puls genegeerd zolang het toerental in de laatste 100 ms meer gedaald is dan de ingestelde waarde. Bij opschakelen met gas erop stijgt het toerental en werkt de quickshifter gewoon. De begrenzer en de test-cut worden niet geblokkeerd.</p>'+
+          '<p><b>Blokkeer bij daling van:</b> lager = sneller geblokkeerd (ook bij een licht dalend toerental), hoger = alleen bij duidelijk terugschakelen. Kijk op de bok bij "Toerentrend" wat de motor doet als je het gas dichtdraait. Geblokkeerde pulsen staan ook in de log.</p>');
   }else if(name==="cut"){
     var r="";
     h='<h2>Cut-tijd</h2><div class="lbl">Modus</div>'+seg("cutMode",[["single","Vaste tijd"],["range","Per toerenbereik"]]);
@@ -217,9 +230,18 @@ function open(name){
     h='<h2>Systeem</h2>'+
      '<div class="row"><span class="lbl">Firmware</span><span class="v" id="s_fw">---</span></div>'+
      '<div class="row"><span class="lbl">Hardware-ID</span><span class="v" id="s_hw">---</span></div>'+
-     '<div class="row"><span class="lbl">Verbinding</span><span class="v" id="s_cn">---</span></div><hr>'+
+     '<div class="row"><span class="lbl">Verbinding</span><span class="v" id="s_cn">---</span></div>'+
+     '<div class="row"><span class="lbl">Afgekeurde RPM-pulsen</span><span class="v" id="s_rej">---</span></div>'+
+     '<div class="row"><span class="lbl">Geblokkeerd (dalende toeren)</span><span class="v" id="s_blk">---</span></div><hr>'+
+     '<div class="row"><span class="lbl">Log</span><span class="v" id="s_log">---</span></div>'+
+     '<div class="row"><span class="lbl">Laptop-stream (poort 3333)</span><span class="v" id="s_strm">---</span></div>'+
+     '<button class="btn" id="logBtn">Log downloaden (CSV)</button>'+
+     '<button class="btn danger" id="logClr">Log wissen</button><hr>'+
      '<button class="btn danger" id="resetBtn">Standaardwaarden herstellen</button>'+
-     help('<p>Het wifi-wachtwoord stel je in de firmware in. Wijzigingen in deze app worden direct opgeslagen in het geheugen van de module.</p>');
+     help('<p>Het wifi-wachtwoord stel je in de firmware in. Wijzigingen in deze app worden direct opgeslagen in het geheugen van de module.</p>'+
+          '<p><b>Log:</b> bij elke cut en elke geblokkeerde puls bewaart de module 1 s vóór tot 1 s na het moment: piëzo-signaal (1 kHz), alle RPM-pulsen (ook afgekeurde) en de cut. Het opslaan in het flashgeheugen gebeurt pas als het toerental onder "Eerste toeren" zakt, zodat het nooit een cut kan vertragen.</p>'+
+          '<p><b>Afgekeurde RPM-pulsen:</b> pulsen die te snel na de vorige kwamen of te kort waren (nagalm van de bobine). Een paar is normaal; loopt het snel op, kijk dan in de log.</p>'+
+          '<p><b>Laptop-stream:</b> een laptop op hetzelfde wifi-netwerk kan met qs_logger.py alle meetdata live opnemen.</p>');
   }
   h+='<button class="btn" id="closeBtn" style="margin-top:12px">Sluiten</button>';
   $("sheet").innerHTML=h;$("ov").className="show";bindSheet();paintSheet();
@@ -234,14 +256,20 @@ function paintSheet(){
     u[0].style.left=pct(cfg.firstRpm,0,max)+"%";u[1].style.left=pct(cfg.lastRpm,0,max)+"%";
     u[2].style.left=cfg.limOn?pct(cfg.limRpm,0,max)+"%":"-10%";
   }else if(n==="sensor"){
-    $("s_sens").textContent=Math.round(live.sens)+" %";
     var bar=$("s_sensbar"),f=bar.querySelector("i"),t1=$("th1"),t2=$("th2"),v=live.sens;
     /* middenas: 0 % in het midden, -100 % links, +100 % rechts */
-    var c=50;f.style.left=(v>=0?c:c+v/2)+"%";f.style.width=Math.abs(v)/2+"%";
-    t1.style.display=cfg.pol==="down"?"none":"block";t1.style.left=(c+cfg.thr/2)+"%";
-    t2.style.display=cfg.pol==="up"?"none":"block";t2.style.left=(c-cfg.thr/2)+"%";
+    f.style.left="0";f.style.width=clamp(v,0,100)+"%";t1.style.left=cfg.thr+"%";
+    $("s_sens").textContent=Math.round(v)+" % · "+volt(v);
+    var pk=live.pk||0,pe=$("pk1");pe.style.display=pk>0?"block":"none";pe.style.left=clamp(pk,0,100)+"%";
+    $("s_pk").textContent=pk>0?Math.round(pk)+" % · "+volt(pk):"—";
+    var tr=$("s_trend");if(tr){var tv=Math.round(live.trend||0);var bl=cfg.decelBlock&&(-tv/10)>=cfg.decelRpm;
+      tr.textContent=(tv>0?"+":"")+tv+" tpm/s"+(bl?" · geblokkeerd":"");tr.style.color=bl?"var(--bad)":"var(--acc)"}
   }else if(n==="sys"){
     $("s_fw").textContent=/^\d/.test(live.fw)?"v"+live.fw:(live.fw||"—");$("s_hw").textContent=live.hw||"—";$("s_cn").textContent=demo?"demo (geen module)":"verbonden";
+    $("s_rej").textContent=live.rej!=null?live.rej:"—";
+    $("s_blk").textContent=live.blk!=null?live.blk:"—";
+    $("s_log").textContent=live.logN!=null?live.logN+" opnames · "+live.logKB+" kB (vrij "+live.logFreeKB+" kB)":"—";
+    $("s_strm").textContent=live.strm?"laptop verbonden":"niet verbonden";
   }
 }
 function bindSheet(){
@@ -252,6 +280,7 @@ function bindSheet(){
     if(ix==null)cfg[k]=v;else cfg[k][Number(ix)]=v;
     var l=$("v_"+k+(ix==null?"":ix));if(l)l.textContent=v+u;
     if(k==="firstRpm"&&cfg.firstRpm>=cfg.lastRpm-1000){cfg.lastRpm=cfg.firstRpm+1000}
+    if(k==="thr"&&$("v_thrV"))$("v_thrV").textContent=volt(v);
     saveCfg();paintSheet();
   };
   var b=s.querySelectorAll("[data-seg]");
@@ -286,6 +315,15 @@ function bindSheet(){
     if(live.rpm>500){toast("Test geweigerd: motor draait");return}
     if(demo){toast("Demo: geen module");return}
     fetch("/api/test",{method:"POST"}).then(function(r){toast(r.ok?"Test-cut gegeven":"Test geweigerd")}).catch(function(){toast("Geen verbinding")});
+  };
+  var lb=$("logBtn");if(lb)lb.onclick=function(){
+    if(demo){toast("Demo: geen module");return}
+    var a=document.createElement("a");a.href="/api/log.csv";a.download="qs_log.csv";document.body.appendChild(a);a.click();a.remove();
+  };
+  var lc=$("logClr");if(lc)lc.onclick=function(){
+    if(demo){toast("Demo: geen module");return}
+    if(!confirm("Hele log wissen?"))return;
+    fetch("/api/log/clear",{method:"POST"}).then(function(r){toast(r.ok?"Log gewist":"Fout")}).catch(function(){toast("Geen verbinding")});
   };
   var rb=$("resetBtn");if(rb)rb.onclick=function(){
     cfg=JSON.parse(JSON.stringify(DEF));
